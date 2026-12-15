@@ -6,6 +6,10 @@
 
 > “As a quantum‑AI researcher, I want to update the status and results of my experiment records so that I can see which ideas worked, failed, or need follow‑up.”
 
+## Function
+
+This backend API lets researchers register accounts, log in securely, and manage their own quantum-AI experiment records. It tracks experiment parameters, outcomes ('worked', 'failed', 'needs follow-up'), and recorded results with owner-only privacy controls.
+
 ## Project Pitch
 
 This backend service manages quantum‑AI experiment records for individual researchers. Each experiment record belongs to a single logged‑in user, who can only access and modify records they own. Authenticated users can create new experiment records and list their own records to track progress. They can also update a record’s status—such as *worked*, *failed*, or *needs follow‑up*—along with its recorded results. All operations happen through backend endpoints focused on data ownership and state updates.
