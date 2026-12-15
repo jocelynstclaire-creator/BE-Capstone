@@ -1,0 +1,27 @@
+import os
+from dotenv import load_dotenv
+from flask import Flask
+
+load_dotenv()
+
+from config import CONFIG_MAP, DevelopmentConfig
+from .extensions import db, migrate
+
+def create_app(config_name=None):
+    
+    app = Flask(__name__)
+
+    env_name = (config_name or os.environ.get("FLASK_ENV") or "development").lower()
+    config_cls = CONFIG_MAP.get(env_name, DevelopmentConfig)
+    app.config.from_object(config_cls)
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+
+    from .auth.routes import auth_bp
+    from .experiments.routes import experiments_bp
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(experiments_bp)
+
+    return app
