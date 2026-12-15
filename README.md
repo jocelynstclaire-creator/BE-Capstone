@@ -18,6 +18,62 @@ This backend service manages quantum‑AI experiment records for individual rese
 
 This backend exposes a RESTful API for managing quantum‑AI experiment records per researcher. Authentication uses access tokens, with **public** endpoints for registration and login and **authenticated** endpoints for all profile and experiment operations. Every experiment record is **owned** by a single user; item endpoints are owner-only and use a **“privacy 404”** strategy so experiments belonging to other users are not discoverable. The API provides both **convenience profile endpoints** (`/profile`) and **ID-based user endpoints** (`/users/{user_id}`) to showcase clean resource design while keeping client integration simple.
 
+## Setup
+
+## Prerequisites
+
+• Python 3.11+ installed
+• Git installed
+
+## Local Installation & Running the App
+
+1. Clone the repository and enter the project folder:
+
+```bash
+git clone https://github.com/jocelynstclaire-creator/BE-Capstone.git
+cd BE_Capstone
+```
+
+2. Create and activate a virtual environment (Mac/Linux):
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+3. Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+4. Configure environment variables:
+
+Copy .env.example to .env and fill in your local values before starting the server.
+
+5. Run the development server:
+
+```bash
+export FLASK_APP=quantum_core:create_app
+export FLASK_ENV=development
+flask run
+```
+
+## Environment variables
+
+This application reads its configuration settings from a .env file in the project root. A template file, .env.example, is included in the repository with safe placeholder values for all required variables.
+Copy .env.example to .env and fill in the values before running the app:
+• FLASK_APP – Entry point for the Flask application factory (e.g., quantum_core:create_app)
+• FLASK_ENV – Active configuration environment (development, testing, or production)
+• SECRET_KEY – Secret key used by Flask for session and cryptographic signing
+• JWT_SECRET_KEY – Secret key used for signing and verifying authentication tokens
+• DATABASE_URL – Database connection string for SQLAlchemy (defaults to sqlite:///dev.db in development)
+
+## Database & migrations
+
+This project is configured with Flask-SQLAlchemy and Flask-Migrate, and uses a local SQLite database at instance/dev.db by default in development.
+No database models or migrations have been created yet, so you do not need to run any migration commands at this stage. This section will be updated with flask db upgrade instructions once the first models and migrations are added.
+
 ## REST API Endpoint Contract
 
 ### Authentication
