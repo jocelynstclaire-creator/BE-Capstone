@@ -20,8 +20,10 @@ def create_app(config_name=None):
 
     from .auth.routes import auth_bp
     from .experiments.routes import experiments_bp
+    from .core.routes import core_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(experiments_bp)
+    app.register_blueprint(core_bp)
 
     return app
