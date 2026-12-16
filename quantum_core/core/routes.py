@@ -4,4 +4,4 @@ core_bp = Blueprint('core', __name__)
 
 @core_bp.get('/health')
 def health_check():
-    return jsonify({"status": "ok"}), 200
+    return jsonify({"status": "ok", "service": "quantum_core"}), 200

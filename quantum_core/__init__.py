@@ -26,4 +26,12 @@ def create_app(config_name=None):
     app.register_blueprint(experiments_bp)
     app.register_blueprint(core_bp)
 
+    version = app.config.setdefault("APP_VERSION", "0.1.0")
+    if not app.config.get("TESTING"):
+        app.logger.info(
+            "Starting quantum_core | env=%s | version=%s",
+            env_name,
+            version,
+        )
+
     return app
