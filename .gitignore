@@ -25,3 +25,6 @@ htmlcov/
 # OS & editor files
 .DS_Store
 .vscode/
+
+# Local lesson notes
+project_summary.txt
