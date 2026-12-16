@@ -34,3 +34,8 @@ Creates a new researcher account (`role` always defaults to `"researcher"` on th
     "message": "Human-readable explanation."
   }
   ```
+
+  ## Password Security Audit
+  - Verified `POST /auth/register` stores one-way `scrypt:` hashes via `werkzeug.security.generate_password_hash` (never plaintext).
+  - Verified `werkzeug.security.check_password_hash` returns `True` for matching passwords and `False` for mismatches.
+  - Confirmed zero legacy/pre-hash user rows exist in users.
