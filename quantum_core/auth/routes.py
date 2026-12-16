@@ -1,6 +1,7 @@
-from datetime import timezone
-from flask import Blueprint, jsonify, request
-from werkzeug.security import generate_password_hash
+from datetime import datetime, timedelta, timezone
+import jwt
+from flask import Blueprint, current_app, jsonify, request
+from werkzeug.security import check_password_hash, generate_password_hash
 from ..extensions import db
 from ..models import User
 
@@ -76,4 +77,48 @@ def register():
             }
         ),
         201,
+    )
+
+@auth_bp.route("/login", methods=["POST"])
+def login():
+    data = request.get_json(silent=True)
+    if data is None or not isinstance(data, dict):
+        return _error("INVALID_JSON", "Request body must be a valid JSON object.", 400)
+
+    raw_username = data.get("username")
+    raw_password = data.get("password")
+
+    if raw_username is None or not isinstance(raw_username, str) or not raw_username.strip():
+        return _error("USERNAME_REQUIRED", "Username is required.", 400)
+
+    if raw_password is None or not isinstance(raw_password, str) or raw_password == "":
+        return _error("PASSWORD_REQUIRED", "Password is required.", 400)
+
+    username = raw_username.strip()
+    user = User.query.filter_by(username=username).first()
+
+    if user is None or not check_password_hash(user.password_hash, raw_password):
+        return _error("INVALID_CREDENTIALS", "Invalid username or password.", 401)
+
+    now = datetime.now(timezone.utc)
+    expires_seconds = int(current_app.config.get("JWT_ACCESS_TOKEN_EXPIRES", 3600))
+    payload = {
+        "sub": str(user.id),
+        "role": user.role,
+        "iat": now,
+        "exp": now + timedelta(seconds=expires_seconds),
+    }
+
+    secret_key = current_app.config["JWT_SECRET_KEY"]
+    access_token = jwt.encode(payload, secret_key, algorithm="HS256")
+
+    return (
+        jsonify(
+            {
+                "access_token": access_token,
+                "token_type": "Bearer",
+                "expires_in": expires_seconds,
+            }
+        ),
+        200,
     )

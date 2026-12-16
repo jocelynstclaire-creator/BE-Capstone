@@ -17,6 +17,8 @@ def create_app(config_name=None):
 
     db.init_app(app)
     migrate.init_app(app, db)
+    
+    from . import models # noqa: F401
 
     from .auth.routes import auth_bp
     from .experiments.routes import experiments_bp
