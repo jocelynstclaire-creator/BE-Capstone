@@ -1,9 +1,100 @@
-from flask import Blueprint
+from datetime import timezone
+from flask import Blueprint, g, jsonify, request
 from ..auth.decorators import require_auth
+from ..extensions import db
+from ..models import Experiment
 
-experiments_bp = Blueprint('experiments', __name__, url_prefix='/experiments')
+experiments_bp = Blueprint("experiments", __name__, url_prefix="/experiments")
 
-@experiments_bp.get('/ping')
+
+def _error(code: str, message: str, status: int):
+    return jsonify({"code": code, "message": message}), status
+
+
+def _format_utc(dt):
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    else:
+        dt = dt.astimezone(timezone.utc)
+    return dt.isoformat().replace("+00:00", "Z")
+
+
+def _serialize_experiment(exp: Experiment) -> dict:
+    return {
+        "id": exp.id,
+        "user_id": exp.user_id,
+        "name": exp.name,
+        "description": exp.description,
+        "backend": exp.backend,
+        "shots": exp.shots,
+        "circuit_depth": exp.circuit_depth,
+        "status": exp.status,
+        "results_json": exp.results_json,
+        "created_at": _format_utc(exp.created_at),
+        "updated_at": _format_utc(exp.updated_at),
+    }
+
+
+@experiments_bp.get("/ping")
 @require_auth
 def ping():
-    return 'experiments ok', 200
+    return "experiments ok", 200
+
+
+@experiments_bp.route("", methods=["POST"])
+@require_auth
+def create_experiment():
+    data = request.get_json(silent=True)
+    if data is None or not isinstance(data, dict):
+        return _error("INVALID_JSON", "Request body must be a valid JSON object.", 400)
+
+    raw_name = data.get("name")
+    if raw_name is None or (isinstance(raw_name, str) and not raw_name.strip()):
+        return _error("MISSING_FIELD", "Field 'name' is required.", 400)
+    if not isinstance(raw_name, str):
+        return _error("INVALID_FIELD", "Field 'name' must be a non-empty string.", 400)
+    name = raw_name.strip()
+
+    raw_backend = data.get("backend")
+    if raw_backend is None or (isinstance(raw_backend, str) and not raw_backend.strip()):
+        return _error("MISSING_FIELD", "Field 'backend' is required.", 400)
+    if not isinstance(raw_backend, str):
+        return _error("INVALID_FIELD", "Field 'backend' must be a non-empty string.", 400)
+    backend = raw_backend.strip()
+
+    shots = data.get("shots", 1024)
+    if isinstance(shots, bool) or not isinstance(shots, int) or shots <= 0:
+        return _error("INVALID_FIELD", "Field 'shots' must be a positive integer.", 400)
+
+    circuit_depth = data.get("circuit_depth")
+    if circuit_depth is not None:
+        if isinstance(circuit_depth, bool) or not isinstance(circuit_depth, int) or circuit_depth < 0:
+            return _error("INVALID_FIELD", "Field 'circuit_depth' must be an integer >= 0.", 400)
+
+    description = data.get("description")
+    if description is not None and not isinstance(description, str):
+        return _error("INVALID_FIELD", "Field 'description' must be a string.", 400)
+
+    experiment = Experiment(
+        user_id=g.current_user_id,
+        name=name,
+        backend=backend,
+        shots=shots,
+        description=description,
+        circuit_depth=circuit_depth,
+    )
+    db.session.add(experiment)
+    db.session.commit()
+
+    return jsonify(_serialize_experiment(experiment)), 201
+
+
+@experiments_bp.get("")
+@require_auth
+def list_experiments():
+    experiments = (
+        Experiment.query.filter_by(user_id=g.current_user_id)
+        .order_by(Experiment.created_at.desc(), Experiment.id.desc())
+        .all()
+    )
+    return jsonify([_serialize_experiment(exp) for exp in experiments]), 200
