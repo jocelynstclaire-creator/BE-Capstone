@@ -18,8 +18,10 @@ def require_auth(fn):
             )
             g.current_user_id = int(payload["sub"])
             g.current_user_role = payload.get("role")
-        except Exception:
-            return jsonify({"code": "UNAUTHORIZED", "message": "Invalid or expired token."}), 401
+        except jwt.ExpiredSignatureError:
+            return jsonify({"code": "TOKEN_EXPIRED", "message": "Access token has expired; please log in again."}), 401
+        except (jwt.InvalidTokenError, KeyError, TypeError, ValueError):
+            return jsonify({"code": "INVALID_TOKEN", "message": "Access token is invalid or malformed."}), 401
 
         return fn(*args, **kwargs)
 
