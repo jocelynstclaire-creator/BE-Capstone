@@ -22,6 +22,8 @@ class User(db.Model):
         nullable=False,
     )
 
+    experiments = db.relationship("Experiment", back_populates="user", lazy=True)
+
 class Experiment(db.Model):
     __tablename__ = "experiments"
 
@@ -46,7 +48,7 @@ class Experiment(db.Model):
         onupdate=lambda: datetime.now(timezone.utc),
     )
 
-    # owner = db.relationship("User", backref=db.backref("experiments", lazy=True))
+    user = db.relationship("User", back_populates="experiments")
 
     def __repr__(self) -> str:
         return f"<Experiment id={self.id} name={self.name!r} status={self.status!r} user_id={self.user_id}>"
