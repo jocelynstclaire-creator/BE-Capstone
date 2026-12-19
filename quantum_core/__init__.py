@@ -38,4 +38,7 @@ def create_app(config_name=None):
             version,
         )
 
+    from .cli import create_admin_command
+    app.cli.add_command(create_admin_command)
+
     return app

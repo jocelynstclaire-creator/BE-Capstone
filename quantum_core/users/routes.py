@@ -99,3 +99,21 @@ def get_profile_security():
         ),
         200,
     )
+
+@users_bp.route("/admin/panel", methods=["GET"])
+@require_auth
+def admin_panel():
+    if g.current_user_role != "admin":
+        return _error("FORBIDDEN", "Admin role is required to access this resource.", 403)
+
+    return (
+        jsonify(
+            {
+                "status": "ok",
+                "panel": "quantum_core_admin",
+                "admin_user_id": g.current_user_id,
+                "role": g.current_user_role,
+            }
+        ),
+        200,
+    )
