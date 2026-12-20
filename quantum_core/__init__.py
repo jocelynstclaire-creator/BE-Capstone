@@ -41,4 +41,30 @@ def create_app(config_name=None):
     from .cli import create_admin_command
     app.cli.add_command(create_admin_command)
 
+    from .errors import _error
+
+    @app.errorhandler(400)
+    def handle_bad_request(err):
+        return _error("BAD_REQUEST", "The request could not be understood or was invalid.", 400)
+
+    @app.errorhandler(401)
+    def handle_unauthorized(err):
+        return _error("UNAUTHORIZED", "Authentication is required to access this resource.", 401)
+
+    @app.errorhandler(403)
+    def handle_forbidden(err):
+        return _error("FORBIDDEN", "You do not have permission to access this resource.", 403)
+
+    @app.errorhandler(404)
+    def handle_not_found(err):
+        return _error("NOT_FOUND", "Resource not found.", 404)
+
+    @app.errorhandler(405)
+    def handle_method_not_allowed(err):
+        return _error("METHOD_NOT_ALLOWED", "HTTP method not allowed on this endpoint.", 405)
+
+    @app.errorhandler(500)
+    def handle_internal_server_error(err):
+        return _error("INTERNAL_SERVER_ERROR", "An unexpected error occurred on the server.", 500)
+
     return app

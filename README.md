@@ -207,6 +207,32 @@ PATCH /experiments/<int:experiment_id> — Partially update allowlisted fields (
 
 DELETE /experiments/<int:experiment_id> — Delete an experiment when caller is the owner or an admin (@require_auth, returns 204 No Content or 404 NOT_FOUND).
 
+### API Error Matrix
+
+All errors share the same JSON shape:
+
+```json
+{
+  "code": "<ERROR_CODE>",
+  "message": "<Human-readable description>"
+}
+
+HTTP Status	Code	Typical Scenario	Example Endpoint(s)
+400	MISSING_FIELD	Required JSON field is missing from the request body	POST /auth/register, POST /experiments
+400	INVALID_FIELD	Field is present but fails validation (bad type, value out of range, etc.)	POST /experiments
+400	USERNAME_REQUIRED	Username is missing from the registration payload	POST /auth/register
+400	USERNAME_TOO_SHORT	Username fails minimum length validation	POST /auth/register
+400	USERNAME_TOO_LONG	Username exceeds maximum allowed length	POST /auth/register
+400	BAD_REQUEST	Framework-level bad request (e.g. malformed JSON) not handled elsewhere	Any
+401	INVALID_CREDENTIALS	Login attempt with wrong username and/or password	POST /auth/login
+401	TOKEN_EXPIRED	JWT access token is valid but past its expiration time	Any protected endpoint
+401	INVALID_TOKEN	Missing, malformed, or otherwise invalid JWT Bearer token	Any protected endpoint
+401	UNAUTHORIZED	Framework-level 401 (no valid authentication) not caught by decorators	Any
+403	FORBIDDEN	Authenticated user lacks the required role/permission	GET /admin/panel (non‑admin caller)
+404	NOT_FOUND	Resource does not exist or is hidden for privacy	GET /experiments/<id>, missing users, unknown routes
+405	METHOD_NOT_ALLOWED	HTTP method is not allowed on a valid route	PUT /auth/login, wrong method on any path
+500	INTERNAL_SERVER_ERROR	Unhandled server error / bug, caught by the global 500 handler	Any (e.g. /boom in development)
+
 ### Future Extensions
 
 This project intentionally focuses on a clean, well-structured REST backend for quantum‑AI experiment records. Natural next extensions include:
