@@ -98,3 +98,12 @@ def list_experiments():
         .all()
     )
     return jsonify([_serialize_experiment(exp) for exp in experiments]), 200
+
+@experiments_bp.get("<int:experiment_id>")
+@require_auth
+def get_experiment(experiment_id: int):
+    experiment = db.session.get(Experiment,experiment_id)
+    if experiment is None:
+        return _error("NOT_FOUND", "Experiment not found.", 404)
+
+    return jsonify(_serialize_experiment(experiment)), 200
