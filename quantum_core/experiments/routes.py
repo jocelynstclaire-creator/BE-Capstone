@@ -1,8 +1,8 @@
-from datetime import timezone
+from datetime import datetime, timezone
 from flask import Blueprint, g, jsonify, request
 from ..auth.decorators import require_auth
 from ..extensions import db
-from ..models import Experiment
+from ..models import Experiment, VALID_EXPERIMENT_STATUSES
 
 experiments_bp = Blueprint("experiments", __name__, url_prefix="/experiments")
 
@@ -99,6 +99,7 @@ def list_experiments():
     )
     return jsonify([_serialize_experiment(exp) for exp in experiments]), 200
 
+
 @experiments_bp.get("<int:experiment_id>")
 @require_auth
 def get_experiment(experiment_id: int):
@@ -107,3 +108,93 @@ def get_experiment(experiment_id: int):
         return _error("NOT_FOUND", "Experiment not found.", 404)
 
     return jsonify(_serialize_experiment(experiment)), 200
+
+
+PATCH_ALLOWED_FIELDS = {
+    "name",
+    "description",
+    "backend",
+    "shots",
+    "circuit_depth",
+    "status",
+    "results_json",
+}
+
+@experiments_bp.patch("/<int:experiment_id>")
+@require_auth
+def update_experiment(experiment_id: int):
+    experiment = db.session.get(Experiment, experiment_id)
+    if experiment is None:
+        return _error("NOT_FOUND", "Experiment not found.", 404)
+
+    data = request.get_json(silent=True)
+    if data is None or not isinstance(data, dict):
+        return _error("INVALID_JSON", "Request body must be a valid JSON object.", 400)
+
+    updates = {k: v for k, v in data.items() if k in PATCH_ALLOWED_FIELDS}
+    if not updates:
+        return _error("INVALID_JSON", "Request body must include at least one patchable field.", 400)
+
+    if "name" in updates:
+        raw_name = updates["name"]
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            return _error("INVALID_FIELD", "Field 'name' must be a non-empty string.", 400)
+        experiment.name = raw_name.strip()
+
+    if "backend" in updates:
+        raw_backend = updates["backend"]
+        if not isinstance(raw_backend, str) or not raw_backend.strip():
+            return _error("INVALID_FIELD", "Field 'backend' must be a non-empty string.", 400)
+        experiment.backend = raw_backend.strip()
+
+    if "description" in updates:
+        description = updates["description"]
+        if description is not None and not isinstance(description, str):
+            return _error("INVALID_FIELD", "Field 'description' must be a string or null.", 400)
+        experiment.description = description
+
+    if "shots" in updates:
+        shots = updates["shots"]
+        if isinstance(shots, bool) or not isinstance(shots, int) or shots <= 0:
+            return _error("INVALID_FIELD", "Field 'shots' must be a positive integer.", 400)
+        experiment.shots = shots
+
+    if "circuit_depth" in updates:
+        circuit_depth = updates["circuit_depth"]
+        if circuit_depth is not None:
+            if isinstance(circuit_depth, bool) or not isinstance(circuit_depth, int) or circuit_depth < 0:
+                return _error("INVALID_FIELD", "Field 'circuit_depth' must be an integer >= 0 or null.", 400)
+        experiment.circuit_depth = circuit_depth
+
+    if "status" in updates:
+        status = updates["status"]
+        if not isinstance(status, str) or status not in VALID_EXPERIMENT_STATUSES:
+            return _error(
+                "INVALID_FIELD",
+                f"Field 'status' must be one of: {', '.join(VALID_EXPERIMENT_STATUSES)}.",
+                400,
+            )
+        experiment.status = status
+
+    if "results_json" in updates:
+        results_json = updates["results_json"]
+        if results_json is not None and not isinstance(results_json, str):
+            return _error("INVALID_FIELD", "Field 'results_json' must be a string or null.", 400)
+        experiment.results_json = results_json
+
+    experiment.updated_at = datetime.now(timezone.utc)
+    db.session.commit()
+
+    return jsonify(_serialize_experiment(experiment)), 200
+
+
+@experiments_bp.delete("/<int:experiment_id>")
+@require_auth
+def delete_experiment(experiment_id: int):
+    experiment = db.session.get(Experiment, experiment_id)
+    if experiment is None:
+        return _error("NOT_FOUND", "Experiment not found.", 404)
+
+    db.session.delete(experiment)
+    db.session.commit()
+    return "", 204
