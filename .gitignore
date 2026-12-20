@@ -28,3 +28,6 @@ htmlcov/
 
 # Local lesson notes
 project_summary.txt
+
+# Docker secrets
+docker.env
