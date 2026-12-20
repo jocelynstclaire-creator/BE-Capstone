@@ -11,7 +11,7 @@ def create_app(config_name=None):
     
     app = Flask(__name__)
 
-    env_name = (config_name or os.environ.get("FLASK_ENV") or "development").lower()
+    env_name = (config_name or os.environ.get("APP_ENV") or "development").lower()
     config_cls = CONFIG_MAP.get(env_name, DevelopmentConfig)
     app.config.from_object(config_cls)
 
