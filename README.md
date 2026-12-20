@@ -1,131 +1,228 @@
-## Resource Domain
+### Quantum-AI Experiment Records Manager (quantum_core)
 
-**Quantum‑AI Experiment Records**
+A Flask REST API for logging, tracking, and managing quantum‑AI experiment runs with JWT authentication, role-based access control (RBAC), and per-user resource ownership.
 
-## User Story
+### Resource Domain & User Story
 
-> “As a quantum‑AI researcher, I want to update the status and results of my experiment records so that I can see which ideas worked, failed, or need follow‑up.”
+Domain: Quantum‑AI experiment records
 
-## Function
 
-This backend API lets researchers register accounts, log in securely, and manage their own quantum-AI experiment records. It tracks experiment parameters, outcomes ('worked', 'failed', 'needs follow-up'), and recorded results with owner-only privacy controls.
 
-## Project Pitch
+“As a quantum‑AI researcher, I want to track and update the parameters, status, and recorded results of my experiment runs so that I can see which ideas are queued, running, completed, or failed — while keeping my records private.”
 
-This backend service manages quantum‑AI experiment records for individual researchers. Each experiment record belongs to a single logged‑in user, who can only access and modify records they own. Authenticated users can create new experiment records and list their own records to track progress. They can also update a record’s status—such as *worked*, *failed*, or *needs follow‑up*—along with its recorded results. All operations happen through backend endpoints focused on data ownership and state updates.
 
-## API Overview
+### Project Pitch
 
-This backend exposes a RESTful API for managing quantum‑AI experiment records per researcher. Authentication uses access tokens, with **public** endpoints for registration and login and **authenticated** endpoints for all profile and experiment operations. Every experiment record is **owned** by a single user; item endpoints are owner-only and use a **“privacy 404”** strategy so experiments belonging to other users are not discoverable. The API provides both **convenience profile endpoints** (`/profile`) and **ID-based user endpoints** (`/users/{user_id}`) to showcase clean resource design while keeping client integration simple.
+This backend service manages quantum‑AI experiment records for individual researchers. Each experiment record belongs to a single logged‑in user, who can create, view, update, and delete records they own.
 
-## Setup
 
-## Prerequisites
+Authentication uses HS256 Bearer JWTs, with public endpoints for registration and login and authenticated endpoints for all profile, admin, and experiment operations.
 
-• Python 3.11+ installed
-• Git installed
 
-## Local Installation & Running the App
+Item endpoints enforce ownership and role rules using a privacy-preserving 404 strategy so experiment IDs belonging to other users are never discoverable.
 
-1. Clone the repository and enter the project folder:
+### Tech Stack
 
-```bash
-git clone https://github.com/jocelynstclaire-creator/BE-Capstone.git
-cd BE_Capstone
-```
+Backend: Python 3.11+, Flask (application factory + modular Blueprints)
+Database & migrations: SQLite (instance/dev.db), Flask-SQLAlchemy, Flask-Migrate (Alembic)
+Authentication: PyJWT (HS256 Bearer tokens) & werkzeug.security (scrypt password hashing)
 
-2. Create and activate a virtual environment (Mac/Linux):
+### Prerequisites
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
+Python 3.11+
+Git
 
-3. Install dependencies:
+### Local Installation & Running the App
 
-```bash
-pip install -r requirements.txt
-```
+Clone the repository and enter the project folder:
 
-4. Configure environment variables:
+```git clone https://github.com/jocelynstclaire-creator/BE-Capstone.git```
+```cd BE_Capstone```
 
-Copy .env.example to .env and fill in your local values before starting the server.
+Create and activate a virtual environment:
 
-5. Run the development server:
+```python3 -m venv .venv```
+```source .venv/bin/activate```
 
-```bash
-export FLASK_APP=quantum_core:create_app
-export FLASK_ENV=development
-flask run
-```
+Install dependencies:
 
-## Environment variables
+```pip install -r requirements.txt```
 
-This application reads its configuration settings from a .env file in the project root. A template file, .env.example, is included in the repository with safe placeholder values for all required variables.
-Copy .env.example to .env and fill in the values before running the app:
-• FLASK_APP – Entry point for the Flask application factory (e.g., quantum_core:create_app)
-• FLASK_ENV – Active configuration environment (development, testing, or production)
-• SECRET_KEY – Secret key used by Flask for session and cryptographic signing
-• JWT_SECRET_KEY – Secret key used for signing and verifying authentication tokens
-• DATABASE_URL – Database connection string for SQLAlchemy (defaults to sqlite:///dev.db in development)
+Configure environment variables:
 
-## Database & migrations
+Copy .env.example to .env and fill in your local values:
 
-This project is configured with Flask-SQLAlchemy and Flask-Migrate, and uses a local SQLite database at instance/dev.db by default in development.
-No database models or migrations have been created yet, so you do not need to run any migration commands at this stage. This section will be updated with flask db upgrade instructions once the first models and migrations are added.
+```cp .env.example .env```
 
-## REST API Endpoint Contract
+Apply database migrations:
+
+```flask db upgrade```
+
+Run the development server (port 5001):
+
+```flask run --port 5001```
+
+### Environment Variables (.env)
+
+Variable	Description	Example / Default
+FLASK_APP	Flask application factory entrypoint	quantum_core:create_app
+FLASK_DEBUG	Enable debug mode and auto-reloader (1 or 0)	1
+APP_ENV	Application config profile	development
+DATABASE_URL	SQLAlchemy database URI	sqlite:///dev.db
+JWT_SECRET_KEY	Secret key used to sign HS256 JWTs	<your-random-secret>
+JWT_ACCESS_TOKEN_EXPIRES	Access token lifetime in seconds	3600
+
+### CLI Commands
+
+Create an administrator account safely outside HTTP:
+
+```Bash
+flask create-admin --username admin --password <your_password_here>```
+
+### Roles & Authorization Rules
+
+researcher (default):
+Can create experiments and read, update, or delete only their own experiments.
+
+lab_lead:
+
+Full read/write/delete access to their own experiments.
+Read-only oversight across any user’s experiment via GET /experiments/<id>.
+Cannot PATCH or DELETE another user’s experiment.
+
+admin:
+
+Full read/write/delete access across all experiments.
+Access to GET /admin/panel.
+Privacy-preserving 404:
+Unauthorized requests to /experiments/<id> return 404 NOT_FOUND (not 403_FORBIDDEN) so experiment IDs owned by other users are never leaked.
+
+### Authorization matrix for /experiments
+
+Legend:
+
+✅ allowed
+
+❌ denied (returns 404 NOT_FOUND after successful authentication)
+
+
+Role	Ownership	GET /experiments/<id>	PATCH /experiments/<id>	DELETE /experiments/<id>
+researcher	Own experiment	✅ (owner)	✅ (owner)	✅ (owner)
+researcher	Others'	❌ (404)	❌ (404)	❌ (404)
+lab_lead	Own experiment	✅ (owner)	✅ (owner)	✅ (owner)
+lab_lead	Others'	✅ (read-only bypass)	❌ (404)	❌ (404)
+admin	Any experiment	✅ (bypass)	✅ (bypass)	✅ (bypass)
+
+Notes:
+
+
+All rows above assume successful authentication via @require_auth (valid JWT).
+Any authentication failure (missing/invalid/expired token) returns 401 and never reaches the ownership helper.
+Any authorization failure after a valid token returns the same privacy-preserving 404 from _get_authorized_experiment.
+How Authorization Is Implemented
 
 ### Authentication
 
-| Method | Path             | Purpose                                                                 | Success | 400 (Bad Request)                                                                                       | 401 (Unauthorized)                                        | 403 (Forbidden)                          | 404 (Not Found)                                             | Access |
-|--------|------------------|-------------------------------------------------------------------------|---------|---------------------------------------------------------------------------------------------------------|-----------------------------------------------------------|------------------------------------------|--------------------------------------------------------------|--------|
-| POST   | `/auth/register` | Register a new researcher account with email/username and password.    | `201`   | Required fields missing, JSON malformed, password too weak, or email/username already taken.           | n/a                                                       | n/a                                      | n/a                                                          | Public |
-| POST   | `/auth/login`    | Authenticate a researcher and return an access token + basic user info. | `200`   | Required credentials missing or JSON malformed.                                                         | Email/username or password incorrect (invalid credentials). | (Optional) Account disabled or restricted. | n/a (API does not reveal whether a user exists; uses `401`.) | Public |
 
-### Current User Profile (Convenience Endpoints)
+All experiment, profile, and admin endpoints use a shared @require_auth decorator.
+@require_auth:
+Extracts and verifies a Bearer JWT (HS256).
+On success, populates:
+g.current_user_id
+g.current_user_role
+g.current_token_iat
+On failure, returns:
+401 TOKEN_EXPIRED for expired tokens
+401 INVALID_TOKEN for invalid or missing tokens
 
-These always act on the *currently authenticated* user inferred from the access token.
+### Ownership & Roles
 
-| Method | Path        | Purpose                                                                       | Success | 400 (Bad Request)                                                                                 | 401 (Unauthorized)                               | 403 (Forbidden) | 404 (Not Found)                                        | Access        |
-|--------|-------------|-------------------------------------------------------------------------------|---------|---------------------------------------------------------------------------------------------------|---------------------------------------------------|-----------------|---------------------------------------------------------|--------------|
-| GET    | `/profile`  | Retrieve the currently authenticated researcher’s profile details.           | `200`   | n/a                                                                                               | Missing, invalid, or expired access token.        | n/a             | (Optional) User record no longer exists.               | Authenticated |
-| PUT    | `/profile`  | Fully replace the currently authenticated researcher’s profile details.      | `200`   | Required profile fields missing, JSON malformed, or email/username already in use.               | Missing, invalid, or expired access token.        | n/a             | (Optional) User record no longer exists.               | Authenticated |
-| PATCH  | `/profile`  | Partially update the current researcher’s profile (e.g., name/email/password). | `200` | Empty body, JSON malformed, invalid field values, or email/username already in use.              | Missing, invalid, or expired access token.        | n/a             | (Optional) User record no longer exists.               | Authenticated |
 
-### User Resource (ID‑Based, “Pure REST”)
+All GET, PATCH, and DELETE requests to /experiments/<int:experiment_id> go through a shared helper:
 
-These operate on user profiles by explicit `user_id`.
+```_get_authorized_experiment(experiment_id: int, write: bool = False)```
 
-In this project, non‑admin callers may only access their own `user_id`. This gives you a natural future place to introduce true admin‑only behavior (real `403` cases).
+This helper:
 
-| Method | Path               | Purpose                                                           | Success | 400 (Bad Request)                                                                 | 401 (Unauthorized)                               | 403 (Forbidden)                                                                 | 404 (Not Found)                                                | Access                                  |
-|--------|--------------------|-------------------------------------------------------------------|---------|-----------------------------------------------------------------------------------|---------------------------------------------------|---------------------------------------------------------------------------------|----------------------------------------------------------------|-----------------------------------------|
-| GET    | `/users/{user_id}` | Retrieve profile details for the user with the given `user_id`.  | `200`   | Invalid `user_id` format.                                                         | Missing, invalid, or expired access token.        | Authenticated but not allowed (e.g., non-owner/non-admin, if you enforce that). | User not visible to caller (does not exist or not allowed).    | Authenticated (owner-only now, admin later) |
-| PUT    | `/users/{user_id}` | Fully replace profile details for the user with the given `user_id`. | `200` | Required fields missing, JSON malformed, or uniqueness violation on email/username. | Missing, invalid, or expired access token.        | Authenticated but not allowed to modify this user.             | User not visible to caller.                                   | Authenticated (owner-only now, admin later) |
-| PATCH  | `/users/{user_id}` | Partially update profile fields for the user with the given `user_id`. | `200` | Empty body, JSON malformed, invalid values, or uniqueness violation on email/username. | Missing, invalid, or expired access token.        | Authenticated but not allowed to modify this user.             | User not visible to caller.                                   | Authenticated (owner-only now, admin later) |
 
-### Experiments
+Loads the experiment by primary key:
 
-All experiment records are **owned** by a single researcher. Ownership is enforced on every item endpoint.
+If no row exists → returns a standard 404 NOT_FOUND response.
 
-This API uses a **“privacy 404”** approach: if an experiment exists but is not owned by the caller, the API responds with `404 Not Found` so other users’ experiment IDs are not discoverable.
+Evaluates ownership and role-based access:
 
-| Method | Path                           | Purpose                                                                                                    | Success | 400 (Bad Request)                                                                                     | 401 (Unauthorized)                               | 403 (Forbidden)                                           | 404 (Not Found)                                                                                   | Access                    |
-|--------|--------------------------------|------------------------------------------------------------------------------------------------------------|---------|-------------------------------------------------------------------------------------------------------|---------------------------------------------------|-----------------------------------------------------------|----------------------------------------------------------------------------------------------------|---------------------------|
-| POST   | `/experiments`                 | Create a new quantum‑AI experiment record owned by the logged-in user.                                    | `201`   | Required fields missing, JSON malformed, or invalid field/status values.                              | Missing, invalid, or expired access token.        | n/a (record is always created under the current user).    | n/a                                                                                                | Authenticated             |
-| GET    | `/experiments`                 | List all experiment records owned by the logged-in user, with optional `?status=` filter.                 | `200`   | Invalid query parameter value (e.g., unsupported status filter).                                      | Missing, invalid, or expired access token.        | n/a                                                       | n/a — returns empty `[]` with `200` if no matching records.                                       | Authenticated             |
-| GET    | `/experiments/{experiment_id}` | Retrieve full details/status/results for a specific experiment record.                                    | `200`   | Invalid `experiment_id` format.                                                                      | Missing, invalid, or expired access token.        | (Reserved for future role rules; not used for ownership.) | No experiment with that ID visible to this user (does not exist or belongs to another researcher). | Authenticated, owner-only |
-| PUT    | `/experiments/{experiment_id}` | Fully replace an existing experiment record owned by the logged-in user.                                 | `200`   | Required fields missing, JSON malformed, or invalid field/status values.                              | Missing, invalid, or expired access token.        | (Reserved for future role rules; not used for ownership.) | No experiment with that ID visible to this user.                                                 | Authenticated, owner-only |
-| PATCH  | `/experiments/{experiment_id}` | Partially update an experiment’s status (worked/failed/needs-follow-up), parameters, or recorded results. | `200`   | Empty body, JSON malformed, invalid values, or disallowed status transitions (if you enforce any).    | Missing, invalid, or expired access token.        | (Reserved for future role rules; not used for ownership.) | No experiment with that ID visible to this user.                                                 | Authenticated, owner-only |
-| DELETE | `/experiments/{experiment_id}` | Permanently delete an experiment record owned by the logged-in user.                                     | `204`   | Invalid `experiment_id` format.                                                                      | Missing, invalid, or expired access token.        | (Reserved for future role rules; not used for ownership.) | No experiment with that ID visible to this user.                                                 | Authenticated, owner-only |
+Owner (experiment.user_id == g.current_user_id), any role:
+Always allowed for read/write/delete on their own experiments.
+Admin (g.current_user_role == "admin"):
+Full bypass for any experiment on GET, PATCH, and DELETE.
+Lab lead (g.current_user_role == "lab_lead"):
+Read-only bypass on GET (can view any user’s experiment for oversight when write=False).
+No write bypass: PATCH and DELETE still require ownership or admin (write=True denies non-owners).
+Returns either:
 
-## Future Extensions
+(experiment, None) if the caller is authorized, or
+(None, error_response) if the experiment is missing or the caller is not allowed.
 
-This project intentionally focuses on a minimal, well‑designed REST backend for quantum‑AI experiment records. However, the API design leaves room for several natural extensions:
+Each route handler uses this pattern:
 
-- **Admin and lab roles:** Promote selected users to lab admins who can view or manage experiment records for a whole research group. The `/users/{user_id}` endpoints become true admin‑only operations, with real `403 Forbidden` responses when non‑admins attempt cross‑user access.
-- **Experiment tagging and search:** Add tags (e.g., algorithm family, hardware backend, dataset) and support filtered queries such as `/experiments?status=worked&tag=qaoa`.
-- **Result metrics and analytics:** Store structured result metrics (fidelity, energy, success probability) and provide summary endpoints like `/analytics/experiments` for trends over time.
-- **Versioning of experiment runs:** Allow multiple runs per experiment record (e.g., different hyperparameters or circuits), modeled as a nested resource such as `/experiments/{experiment_id}/runs`.
-- **Collaboration and sharing:** Introduce optional sharing controls so researchers can mark specific experiments as shared-with-team while keeping others private, with access control enforced at the endpoint level.
+
+Call _get_authorized_experiment(experiment_id, write=<True/False>).
+If error_response is not None, return it immediately.
+Otherwise, proceed with serialization, update, or delete.
+
+This guarantees that no update or delete occurs before authorization passes and that non-owners receive the same 404 NOT_FOUND as for a truly missing experiment, preserving privacy.
+
+### API Endpoints
+
+Health
+
+GET /health — Service health check (200 OK).
+Authentication (/auth)
+
+GET /auth/ping — Auth blueprint check (200 OK).
+POST /auth/register — Register a new user (username, password) with default role researcher (201 Created).
+POST /auth/login — Authenticate and receive a Bearer JWT (200 OK).
+
+Users & Admin
+
+GET /profile — Return the authenticated user’s profile (@require_auth).
+PATCH /profile — Update the authenticated user’s username (@require_auth; ignores non-allowlisted fields such as role or password).
+GET /profile/security — Development-only token diagnostic returning id, role, and iat (@require_auth).
+GET /admin/panel — Admin-only endpoint (@require_auth + role == "admin", returns 403 FORBIDDEN otherwise).
+Experiments (/experiments)
+
+GET /experiments/ping — Authenticated experiments blueprint check (@require_auth).
+
+POST /experiments — Create a new experiment owned by the authenticated user (@require_auth, 201 Created).
+
+GET /experiments — List all experiments owned by the authenticated user, newest first (@require_auth, 200 OK).
+
+GET /experiments/<int:experiment_id> — Fetch a single experiment if caller is:
+
+the owner,
+a lab_lead (read-only oversight), or
+an admin.
+Returns 200 OK on success or 404 NOT_FOUND (privacy-preserving) on failure.
+PATCH /experiments/<int:experiment_id> — Partially update allowlisted fields (name, description, backend, shots, circuit_depth, status, results_json) when caller is the owner or an admin (@require_auth, returns 200, 400, or 404 NOT_FOUND).
+
+DELETE /experiments/<int:experiment_id> — Delete an experiment when caller is the owner or an admin (@require_auth, returns 204 No Content or 404 NOT_FOUND).
+
+### Future Extensions
+
+This project intentionally focuses on a clean, well-structured REST backend for quantum‑AI experiment records. Natural next extensions include:
+
+
+ID-based user administration (/users/{user_id}):
+Add admin-only endpoints to inspect or manage users and roles, with explicit 403 FORBIDDEN responses for non-admin callers.
+
+Experiment filtering, tagging, and search:
+Support query parameters such as /experiments?status=completed&tag=qaoa for status-based filtering, tagging, and simple search over a user’s experiments.
+
+Result metrics and analytics:
+Store structured result metrics (e.g., fidelity, energy, success probability) and expose summary endpoints like /analytics/experiments for aggregate views.
+
+Versioning of experiment runs:
+Allow multiple runs per experiment record modeled as a nested resource (e.g., /experiments/{experiment_id}/runs) to track parameter sweeps and repeated trials.
+
+Collaboration and sharing:
+Introduce optional team-sharing controls (e.g., shared projects or teams) while keeping private experiments isolated by default and preserving existing ownership rules.

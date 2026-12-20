@@ -35,6 +35,21 @@ def _serialize_experiment(exp: Experiment) -> dict:
     }
 
 
+def _get_authorized_experiment(experiment_id: int, write: bool = False):
+    experiment = db.session.get(Experiment, experiment_id)
+    if experiment is None:
+        return None, _error("NOT_FOUND", "Experiment not found.", 404)
+
+    is_owner = experiment.user_id == g.current_user_id
+    is_admin = g.current_user_role == "admin"
+    is_lab_lead_read = (g.current_user_role == "lab_lead") and (not write)
+
+    if not (is_owner or is_admin or is_lab_lead_read):
+        return None, _error("NOT_FOUND", "Experiment not found.", 404)
+
+    return experiment, None
+
+
 @experiments_bp.get("/ping")
 @require_auth
 def ping():
@@ -100,12 +115,12 @@ def list_experiments():
     return jsonify([_serialize_experiment(exp) for exp in experiments]), 200
 
 
-@experiments_bp.get("<int:experiment_id>")
+@experiments_bp.get("/<int:experiment_id>")
 @require_auth
 def get_experiment(experiment_id: int):
-    experiment = db.session.get(Experiment,experiment_id)
-    if experiment is None:
-        return _error("NOT_FOUND", "Experiment not found.", 404)
+    experiment, err = _get_authorized_experiment(experiment_id, write=False)
+    if err is not None:
+        return err
 
     return jsonify(_serialize_experiment(experiment)), 200
 
@@ -123,9 +138,9 @@ PATCH_ALLOWED_FIELDS = {
 @experiments_bp.patch("/<int:experiment_id>")
 @require_auth
 def update_experiment(experiment_id: int):
-    experiment = db.session.get(Experiment, experiment_id)
-    if experiment is None:
-        return _error("NOT_FOUND", "Experiment not found.", 404)
+    experiment, err = _get_authorized_experiment(experiment_id, write=True)
+    if err is not None:
+        return err
 
     data = request.get_json(silent=True)
     if data is None or not isinstance(data, dict):
@@ -191,9 +206,9 @@ def update_experiment(experiment_id: int):
 @experiments_bp.delete("/<int:experiment_id>")
 @require_auth
 def delete_experiment(experiment_id: int):
-    experiment = db.session.get(Experiment, experiment_id)
-    if experiment is None:
-        return _error("NOT_FOUND", "Experiment not found.", 404)
+    experiment, err = _get_authorized_experiment(experiment_id, write=True)
+    if err is not None:
+        return err
 
     db.session.delete(experiment)
     db.session.commit()
