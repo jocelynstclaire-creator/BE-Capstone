@@ -252,3 +252,176 @@ Allow multiple runs per experiment record modeled as a nested resource (e.g., /e
 
 Collaboration and sharing:
 Introduce optional team-sharing controls (e.g., shared projects or teams) while keeping private experiments isolated by default and preserving existing ownership rules.
+
+
+Tech Stack
+
+• Backend: Python 3.11+, Flask (create_app factory + modular Blueprints), Gunicorn
+• Databases & Migrations: PostgreSQL 16 (via Docker Compose) & SQLite (instance/dev.db for local dev), Flask-SQLAlchemy, Flask-Migrate (Alembic)
+• Authentication & Security: PyJWT (HS256 Bearer tokens) & werkzeug.security (scrypt password hashing)
+• Containerization: Docker & Docker Compose
+
+Prerequisites
+
+• Python 3.11+ and Git (for local virtual environment setup)
+• Docker & Docker Compose (docker compose CLI v2+) installed and running (for standalone container and Compose setup)
+
+Local Setup (Python Virtual Environment)
+
+1. Clone the repository and enter the project folder:
+```bash
+git clone https://github.com/jocelynstclaire-creator/BE-Capstone.git
+cd BE_Capstone```
+
+2. Create and activate a virtual environment:
+```bash
+python3 -m venv .venv
+source .venv/bin/activate```
+
+3. Install dependencies:
+```bash
+pip install -r requirements.txt```
+
+4. Configure environment variables:
+Copy .env.example to .env and set your local values:
+```bash
+cp .env.example .env```
+
+5. Apply database migrations:
+```bash
+flask db upgrade```
+
+6. Run the development server (port 5001):
+```bash
+flask run --port 5001```
+
+
+Environment Variables (.env)
+
+
+Variable Description Example / Default
+
+FLASK_APP
+ Flask application factory entrypoint quantum_core:create_app
+FLASK_DEBUG
+ Enable debug mode and auto-reloader (1 or 0) 1
+APP_ENV
+ Application config profile (development, testing, production) development
+DATABASE_URL
+ SQLAlchemy database URI sqlite:///dev.db
+JWT_SECRET_KEY
+ Secret key used to sign HS256 JWTs <your-random-secret>
+JWT_ACCESS_TOKEN_EXPIRES
+ Access token lifetime in seconds 3600
+
+
+CLI Commands
+
+Create an administrator account safely outside HTTP:
+```bash
+flask create-admin --username admin --password any_pswd```
+
+Running with Standalone Docker
+
+Use this flow to build and run the single API container (quantum-core-api) with SQLite on port 8000:
+1. Create a local docker.env file at the project root (ignored by Git and .dockerignore):env
+```APP_ENV=development
+DATABASE_URL=sqlite:////app/instance/dev.db
+JWT_SECRET_KEY=<your-random-secret>
+JWT_ACCESS_TOKEN_EXPIRES=3600```
+
+2. Build the Docker image:
+```bash
+docker build -t quantum-core-api .```
+
+3. Run the container on port 8000:
+```bash
+docker run --rm --name quantum-core-container --env-file docker.env -p 8000:8000 quantum-core-api```
+
+4. Verify health check (200 OK):
+```bash
+curl -i http://localhost:8000/health```
+
+5. Stop the container:
+```bash
+docker stop quantum-core-container```
+
+
+
+Docker Compose (PostgreSQL)
+
+Run the full multi-container stack (web Flask/Gunicorn API + db PostgreSQL 16 with persistent volume postgres_data) using Docker Compose.
+
+1. Prerequisites
+
+• Docker and Docker Compose (docker compose CLI v2+) installed and running.
+
+2. Environment Setup
+
+1. Create a local docker.env file at the project root (modeled on .env.example; never commit docker.env to Git) with these variable names:
+ • APP_ENV (e.g., development)
+ • DATABASE_URL (used for standalone container runs; Compose automatically overrides this for web to point at @db:5432)
+ • JWT_SECRET_KEY (your random secret signing key)
+ • JWT_ACCESS_TOKEN_EXPIRES (e.g., 3600)
+2. Optional: If you want custom PostgreSQL credentials instead of the built-in postgres / postgres / quantum_core defaults, set POSTGRES_USER, POSTGRES_PASSWORD, and POSTGRES_DB in a root .env file.
+
+3. Start the Stack & Run Database Migrations
+
+1. Build and start both containers in the background:
+```bash
+docker compose up --build -d```
+
+2. Apply Alembic database migrations inside the web container against PostgreSQL:
+```bash
+docker compose exec web flask db upgrade```
+
+
+4. End-to-End API Verification (http://localhost:8000)
+
+Run these commands in order to verify registration, login, experiment creation, and paginated listing against PostgreSQL:
+1. Register a new user (POST /auth/register -> 201 Created):
+```bash
+curl -i -X POST http://localhost:8000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"username": "compose_user", "password": "password123"}'```
+
+2. Log in to obtain a JWT (POST /auth/login -> 200 OK):
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username": "compose_user", "password": "password123"}' \
+  | python -c 'import sys, json; print(json.load(sys.stdin)["access_token"])')```
+
+3. Create an experiment (POST /experiments -> 201 Created):
+```bash
+curl -i -X POST http://localhost:8000/experiments \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Compose Postgres Run", "backend": "ibmq_qasm_simulator", "shots": 2048}'```
+
+4. List paginated experiments (GET /experiments?page=1&per_page=10 -> 200 OK):
+```bash
+curl -i -H "Authorization: Bearer $TOKEN" "http://localhost:8000/experiments?page=1&per_page=10"```
+
+
+5. Volume Persistence Check (postgres_data)
+
+Verify that database records survive stopping and recreating the containers (without -v):
+1. Stop and remove the containers while preserving the postgres_data volume:
+```bash
+docker compose down```
+
+2. Start the stack again:
+```bash
+docker compose up -d```
+
+3. Log in again and confirm your experiment is still returned (200 OK):
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username": "compose_user", "password": "password123"}' \
+  | python -c 'import sys, json; print(json.load(sys.stdin)["access_token"])')
+
+curl -i -H "Authorization: Bearer $TOKEN" "http://localhost:8000/experiments?page=1&per_page=10"```
+
+Note: docker.env is used only by the web service; the db service reads POSTGRES_* from .env / host env or falls back to defaults (postgres / postgres / quantum_core).
