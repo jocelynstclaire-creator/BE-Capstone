@@ -1,3 +1,4 @@
+import math
 from datetime import datetime, timezone
 from flask import Blueprint, g, jsonify, request
 from ..auth.decorators import require_auth
@@ -107,12 +108,46 @@ def create_experiment():
 @experiments_bp.get("")
 @require_auth
 def list_experiments():
+    raw_page = request.args.get("page", "1")
+    raw_per_page = request.args.get("per_page", "20")
+
+    try:
+        page = int(raw_page)
+        per_page = int(raw_per_page)
+    except (TypeError, ValueError):
+        return _error("INVALID_PARAM", "Query parameters 'page' and 'per_page' must be integers.", 400)
+
+    if page <= 0 or per_page <= 0 or per_page > 50:
+        return _error(
+            "INVALID_PARAM",
+            "Query parameter 'page' must be >= 1 and 'per_page' must be between 1 and 50.",
+            400,
+        )
+
+    base_query = Experiment.query.filter_by(user_id=g.current_user_id)
+    total = base_query.count()
+    pages = math.ceil(total / per_page) if total > 0 else 0
+    offset = (page - 1) * per_page
+
     experiments = (
-        Experiment.query.filter_by(user_id=g.current_user_id)
-        .order_by(Experiment.created_at.desc(), Experiment.id.desc())
+        base_query.order_by(Experiment.id.asc())
+        .limit(per_page)
+        .offset(offset)
         .all()
     )
-    return jsonify([_serialize_experiment(exp) for exp in experiments]), 200
+
+    return (
+        jsonify(
+            {
+                "items": [_serialize_experiment(exp) for exp in experiments],
+                "page": page,
+                "per_page": per_page,
+                "total": total,
+                "pages": pages,
+            }
+        ),
+        200,
+    )
 
 
 @experiments_bp.get("/<int:experiment_id>")
