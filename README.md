@@ -425,3 +425,11 @@ TOKEN=$(curl -s -X POST http://localhost:8000/auth/login \
 curl -i -H "Authorization: Bearer $TOKEN" "http://localhost:8000/experiments?page=1&per_page=10"```
 
 Note: docker.env is used only by the web service; the db service reads POSTGRES_* from .env / host env or falls back to defaults (postgres / postgres / quantum_core).
+
+
+Live Deployment (Render + Neon PostgreSQL)
+
+• Live Base URL: https://be-capstone-947g.onrender.com
+• Host & Runtime: Render Web Service built from ./Dockerfile (branch unit-4-docker, health check path /health)
+• Database: Neon PostgreSQL (postgresql+psycopg://...?sslmode=require), migrated via flask db upgrade
+• Parity Verification: Confirmed identical HTTP status codes (201 Created on POST /auth/register, 200 OK on POST /auth/login, 201 Created on POST /experiments) and JSON response shapes between local Docker Compose and the live Render deployment.
