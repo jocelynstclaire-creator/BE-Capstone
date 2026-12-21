@@ -233,26 +233,6 @@ HTTP Status	Code	Typical Scenario	Example Endpoint(s)
 405	METHOD_NOT_ALLOWED	HTTP method is not allowed on a valid route	PUT /auth/login, wrong method on any path
 500	INTERNAL_SERVER_ERROR	Unhandled server error / bug, caught by the global 500 handler	Any (e.g. /boom in development)
 
-### Future Extensions
-
-This project intentionally focuses on a clean, well-structured REST backend for quantum‑AI experiment records. Natural next extensions include:
-
-
-ID-based user administration (/users/{user_id}):
-Add admin-only endpoints to inspect or manage users and roles, with explicit 403 FORBIDDEN responses for non-admin callers.
-
-Experiment filtering, tagging, and search:
-Support query parameters such as /experiments?status=completed&tag=qaoa for status-based filtering, tagging, and simple search over a user’s experiments.
-
-Result metrics and analytics:
-Store structured result metrics (e.g., fidelity, energy, success probability) and expose summary endpoints like /analytics/experiments for aggregate views.
-
-Versioning of experiment runs:
-Allow multiple runs per experiment record modeled as a nested resource (e.g., /experiments/{experiment_id}/runs) to track parameter sweeps and repeated trials.
-
-Collaboration and sharing:
-Introduce optional team-sharing controls (e.g., shared projects or teams) while keeping private experiments isolated by default and preserving existing ownership rules.
-
 
 Tech Stack
 
@@ -433,3 +413,24 @@ Live Deployment (Render + Neon PostgreSQL)
 • Host & Runtime: Render Web Service built from ./Dockerfile (branch unit-4-docker, health check path /health)
 • Database: Neon PostgreSQL (postgresql+psycopg://...?sslmode=require), migrated via flask db upgrade
 • Parity Verification: Confirmed identical HTTP status codes (201 Created on POST /auth/register, 200 OK on POST /auth/login, 201 Created on POST /experiments) and JSON response shapes between local Docker Compose and the live Render deployment.
+
+
+### Future Extensions
+
+This project intentionally focuses on a clean, well-structured REST backend for quantum‑AI experiment records. Natural next extensions include:
+
+
+ID-based user administration (/users/{user_id}):
+Add admin-only endpoints to inspect or manage users and roles, with explicit 403 FORBIDDEN responses for non-admin callers.
+
+Experiment filtering, tagging, and search:
+Support query parameters such as /experiments?status=completed&tag=qaoa for status-based filtering, tagging, and simple search over a user’s experiments.
+
+Result metrics and analytics:
+Store structured result metrics (e.g., fidelity, energy, success probability) and expose summary endpoints like /analytics/experiments for aggregate views.
+
+Versioning of experiment runs:
+Allow multiple runs per experiment record modeled as a nested resource (e.g., /experiments/{experiment_id}/runs) to track parameter sweeps and repeated trials.
+
+Collaboration and sharing:
+Introduce optional team-sharing controls (e.g., shared projects or teams) while keeping private experiments isolated by default and preserving existing ownership rules.
